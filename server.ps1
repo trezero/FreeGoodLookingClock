@@ -43,9 +43,54 @@ while ($true) {
     $requestLine = $reader.ReadLine()
     if ([string]::IsNullOrWhiteSpace($requestLine)) { $client.Close(); continue }
 
-    $rawPath = ($requestLine -split ' ')[1]
+    $requestParts = $requestLine -split ' '
+    $method = $requestParts[0]
+    $rawPath = $requestParts[1]
     $path = ($rawPath -split '\?')[0]
     $path = [System.Uri]::UnescapeDataString($path)
+
+    # Read headers and request bodies through the same StreamReader. Reading a
+    # body from the raw stream loses bytes the StreamReader already buffered.
+    $contentLength = 0
+    $expectContinue = $false
+    while ($true) {
+      $headerLine = $reader.ReadLine()
+      if ($null -eq $headerLine -or $headerLine -eq '') { break }
+      if ($headerLine -match '^Content-Length:\s*(\d+)') { $contentLength = [int]$matches[1] }
+      if ($headerLine -match '^Expect:\s*100-continue') { $expectContinue = $true }
+    }
+    if ($expectContinue) {
+      $continueBytes = [System.Text.Encoding]::ASCII.GetBytes("HTTP/1.1 100 Continue`r`n`r`n")
+      $stream.Write($continueBytes, 0, $continueBytes.Length)
+      $stream.Flush()
+    }
+
+    # Handle the save-ontop endpoint
+    if ($path -eq '/save-ontop') {
+      if ($method -ne 'POST' -or $contentLength -le 0) {
+        Write-Response $stream "400 Bad Request" "application/json" ([System.Text.Encoding]::ASCII.GetBytes('{"error":"invalid request"}'))
+        continue
+      }
+
+      $buffer = New-Object char[] $contentLength
+      $read = 0
+      while ($read -lt $contentLength) {
+        $count = $reader.Read($buffer, $read, $contentLength - $read)
+        if ($count -le 0) { break }
+        $read += $count
+      }
+      $body = -join $buffer[0..($read - 1)]
+      if ($body -notmatch '"enabled":\s*(true|false)') {
+        Write-Response $stream "400 Bad Request" "application/json" ([System.Text.Encoding]::ASCII.GetBytes('{"error":"invalid setting"}'))
+        continue
+      }
+
+      $value = if ($matches[1] -eq 'true') { '1' } else { '0' }
+      [System.IO.File]::WriteAllText((Join-Path $root 'ontop.cfg'), $value, [System.Text.Encoding]::ASCII)
+      Write-Response $stream "200 OK" "application/json" ([System.Text.Encoding]::ASCII.GetBytes('{"status":"ok"}'))
+      continue
+    }
+
     if ($path -eq '/' -or $path -eq '') { $path = '/index.html' }
     $rel = ($path.TrimStart('/')) -replace '/', '\'
     $full = [System.IO.Path]::GetFullPath((Join-Path $root $rel))

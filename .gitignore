@@ -1,6 +1,9 @@
 # Per-machine window position/size (created by install.bat)
 window.cfg
 
+# Per-machine always-on-top preference (created on first launch)
+ontop.cfg
+
 # Daily-generated background (re-fetched on install / first run)
 images/today.jpg
 images/today.txt

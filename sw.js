@@ -1,5 +1,5 @@
 // Simple offline cache for the clock PWA.
-const CACHE = "clock-v3";
+const CACHE = "clock-v4";
 const ASSETS = [
   "./",
   "index.html",

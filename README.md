@@ -37,6 +37,7 @@ numbers. No ads, no accounts, no telemetry, no install bloat.
 - 🌄 **A new background every day** — auto-downloaded from Bing's photo-of-the-day and
   auto-picked for brightness & vividness
 - 📌 **Always opens in the same place & size** — pinned via its own Edge profile
+- ⬆️ **Optional always-on-top mode** — enabled by default and switchable while the clock is running
 - 🎨 **Themes** — cycle the daily photo and five built-in gradients, or drop in your own photo
 - ⏱️ **12/24-hour** and **show/hide seconds** toggles
 - 🖥️ **Chromeless window** — no tabs, no address bar; double-click or press <kbd>F</kbd> for fullscreen
@@ -78,8 +79,14 @@ A fresh photo lands in `images/today.jpg` automatically:
 - **Don't want photos?** Click **Theme** to switch to a gradient — it sticks.
 
 ### Themes & your own photo
-Use the on-screen controls (move the mouse to reveal them): **Theme** cycles daily-photo →
-gradients, **Photo** loads your own image, plus **12h/24h**, **Sec**, and **Full**.
+Click the gear in the top-right corner to reveal the controls. **Theme** cycles daily-photo →
+gradients, **Photo** loads your own image, and **12h/24h**, **Sec**, **Full**, and **Top**
+control the clock format, seconds, fullscreen mode, and always-on-top mode.
+
+### Always on top
+The clock stays above other windows by default. Open the gear menu and click **Top** to
+turn that behavior on or off immediately. The preference is stored locally in `ontop.cfg`
+and survives restarts.
 
 ## 🧠 How it works
 
@@ -89,8 +96,9 @@ feel like a native app:
 | Piece | Role |
 |------|------|
 | **Web app** (`index.html` · `style.css` · `app.js`) | The clock UI and logic |
-| **`server.ps1`** | A ~60-line dependency-free static server on `127.0.0.1:8080` (no Python/Node) |
-| **`clock.vbs`** | Launches Edge in *app mode* in a dedicated profile, so window position & size are pinned every time — and runs with no visible console |
+| **`server.ps1`** | A dependency-free local server on `127.0.0.1:8080` that serves the app and saves native window preferences (no Python/Node) |
+| **`clock.vbs`** | Launches Edge in *app mode* in a dedicated profile, pins window position & size, and starts the native always-on-top helper with no visible console |
+| **`set-ontop.ps1`** | Applies `ontop.cfg` to the native Edge app window while the clock is running |
 | **`sw.js`** | Service worker for offline use |
 | **`update-background.ps1`** | Downloads & scores the daily photo |
 
@@ -105,7 +113,9 @@ FreeGoodLookingClock/
 ├─ uninstall.bat / uninstall.ps1  ← clean removal
 ├─ clock.vbs                      ← everyday launcher (chromeless, fixed position)
 ├─ window.cfg                     ← window X / Y / W / H
+├─ ontop.cfg                      ← local always-on-top preference (created at runtime)
 ├─ server.ps1                     ← tiny local server (no dependencies)
+├─ set-ontop.ps1                  ← native always-on-top helper
 ├─ update-background.ps1          ← daily photo downloader + scorer
 ├─ index.html · style.css · app.js
 ├─ manifest.webmanifest · sw.js   ← PWA metadata + offline cache

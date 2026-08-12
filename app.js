@@ -12,13 +12,14 @@ const el = {
   btnSeconds: document.getElementById("btn-seconds"),
   btnBg: document.getElementById("btn-bg"),
   btnFullscreen: document.getElementById("btn-fullscreen"),
+  btnOntop: document.getElementById("btn-ontop"),
   fileBg: document.getElementById("file-bg"),
   btnGear: document.getElementById("btn-gear"),
 };
 
 // ---- Settings (persisted) ----
 // bgIndex: 0 = daily photo, 1..N = gradient themes (THEMES[bgIndex-1])
-const DEFAULTS = { hour24: false, showSeconds: true, bgIndex: 0, customBg: null };
+const DEFAULTS = { hour24: false, showSeconds: true, bgIndex: 0, customBg: null, alwaysOnTop: true };
 const settings = loadSettings();
 
 function loadSettings() {
@@ -114,6 +115,7 @@ function syncButtons() {
   el.btnFormat.classList.toggle("active", settings.hour24);
   el.btnSeconds.classList.toggle("active", settings.showSeconds);
   document.body.classList.toggle("no-seconds", !settings.showSeconds);
+  el.btnOntop.classList.toggle("active", settings.alwaysOnTop);
 }
 
 // ---- Events ----
@@ -153,6 +155,22 @@ function toggleFullscreen() {
 document.addEventListener("dblclick", toggleFullscreen);
 document.addEventListener("keydown", (e) => { if (e.key === "f" || e.key === "F") toggleFullscreen(); });
 
+el.btnOntop.addEventListener("click", () => {
+  const enabled = !settings.alwaysOnTop;
+  settings.alwaysOnTop = enabled;
+  saveSettings(); syncButtons();
+  fetch('/save-ontop', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ enabled })
+  }).then((response) => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  }).catch(() => {
+    settings.alwaysOnTop = !enabled;
+    saveSettings(); syncButtons();
+  });
+});
+
 // When the window regains focus, pick up a freshly-downloaded daily photo.
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && !settings.customBg && settings.bgIndex === 0) {
@@ -189,6 +207,15 @@ if ("serviceWorker" in navigator) {
 applyBackground();
 syncButtons();
 startClock();
+// The native file is authoritative because it controls the actual window and
+// can persist even if browser storage is cleared.
+fetch(`ontop.cfg?d=${Date.now()}`, { cache: "no-store" })
+  .then((response) => response.ok ? response.text() : Promise.reject())
+  .then((value) => {
+    settings.alwaysOnTop = value.trim() !== "0";
+    saveSettings(); syncButtons();
+  })
+  .catch(() => {});
 // A new day's image may still be downloading at launch — re-check shortly after.
 setTimeout(() => {
   if (!settings.customBg && settings.bgIndex === 0) applyBackground(String(Date.now()));
