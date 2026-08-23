@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 ONTOP_PATH = ROOT / "ontop.cfg"
 CLOCK_TITLE = "FreeGoodLookingClock"
+CLOCK_CLASS_PREFIX = "chrome-127.0.0.1__index.html-"
 
 
 def hyprland_set_on_top(enabled: bool) -> None:
@@ -36,7 +37,11 @@ def hyprland_set_on_top(enabled: bool) -> None:
 
     action = "on" if enabled else "off"
     for client in clients:
-        if client.get("title") != CLOCK_TITLE or bool(client.get("pinned")) == enabled:
+        if (
+            client.get("title") != CLOCK_TITLE
+            or not client.get("class", "").startswith(CLOCK_CLASS_PREFIX)
+            or bool(client.get("pinned")) == enabled
+        ):
             continue
         address = client.get("address")
         if not address:
