@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import threading
 from http import HTTPStatus
@@ -74,7 +75,7 @@ def hyprland_set_on_top(enabled: bool) -> None:
             )
 
 
-def hyprland_set_opacity(opacity: float) -> None:
+def hyprland_set_opacity(opacity: float, hover_aware: bool = False) -> None:
     """Set exact opacity on every running clock window."""
     if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
         return
@@ -91,6 +92,22 @@ def hyprland_set_opacity(opacity: float) -> None:
     except (FileNotFoundError, subprocess.SubprocessError, json.JSONDecodeError):
         return
 
+    cursor = None
+    if hover_aware:
+        try:
+            cursor_result = subprocess.run(
+                ["hyprctl", "cursorpos"],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=2,
+            )
+            match = re.fullmatch(r"\s*(-?\d+)\s*,\s*(-?\d+)\s*", cursor_result.stdout)
+            if match:
+                cursor = (int(match.group(1)), int(match.group(2)))
+        except (FileNotFoundError, subprocess.SubprocessError):
+            pass
+
     for client in clients:
         if (
             client.get("title") != CLOCK_TITLE
@@ -100,8 +117,16 @@ def hyprland_set_opacity(opacity: float) -> None:
         address = client.get("address")
         if not address:
             continue
+        target_opacity = opacity
+        if cursor is not None:
+            x, y = client.get("at", (0, 0))
+            width, height = client.get("size", (0, 0))
+            cursor_x, cursor_y = cursor
+            target_opacity = 1.0 if (
+                x <= cursor_x < x + width and y <= cursor_y < y + height
+            ) else 0.2
         selector = f"address:{address}"
-        for prop, value in (("opacity_override", "true"), ("opacity", str(opacity))):
+        for prop, value in (("opacity_override", "true"), ("opacity", str(target_opacity))):
             subprocess.run(
                 [
                     "hyprctl",
@@ -164,6 +189,9 @@ class ClockRequestHandler(SimpleHTTPRequestHandler):
                 opacity = float(payload.get("opacity"))
                 if opacity not in (0.2, 1.0):
                     raise ValueError
+                hover_aware = payload.get("hoverAware", False)
+                if type(hover_aware) is not bool:
+                    raise ValueError
         except (TypeError, ValueError, json.JSONDecodeError):
             self.send_error(HTTPStatus.BAD_REQUEST, "Invalid setting")
             return
@@ -173,7 +201,7 @@ class ClockRequestHandler(SimpleHTTPRequestHandler):
             ONTOP_PATH.write_text("1" if enabled else "0", encoding="ascii")
             hyprland_set_on_top(enabled)
         else:
-            hyprland_set_opacity(opacity)
+            hyprland_set_opacity(opacity, hover_aware)
 
         body = b'{"status":"ok"}'
         self.send_response(HTTPStatus.OK)
