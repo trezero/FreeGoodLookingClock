@@ -7,9 +7,12 @@ import argparse
 import json
 import os
 import subprocess
+import threading
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+from update_background import update_daily_background
 
 
 ROOT = Path(__file__).resolve().parent
@@ -71,6 +74,47 @@ def hyprland_set_on_top(enabled: bool) -> None:
             )
 
 
+def hyprland_set_opacity(opacity: float) -> None:
+    """Set exact opacity on every running clock window."""
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        return
+
+    try:
+        result = subprocess.run(
+            ["hyprctl", "clients", "-j"],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=2,
+        )
+        clients = json.loads(result.stdout)
+    except (FileNotFoundError, subprocess.SubprocessError, json.JSONDecodeError):
+        return
+
+    for client in clients:
+        if (
+            client.get("title") != CLOCK_TITLE
+            or not client.get("class", "").startswith(CLOCK_CLASS_PREFIX)
+        ):
+            continue
+        address = client.get("address")
+        if not address:
+            continue
+        selector = f"address:{address}"
+        for prop, value in (("opacity_override", "true"), ("opacity", str(opacity))):
+            subprocess.run(
+                [
+                    "hyprctl",
+                    "dispatch",
+                    "hl.dsp.window.set_prop({ "
+                    f"prop = '{prop}', value = '{value}', window = '{selector}' }})",
+                ],
+                check=False,
+                capture_output=True,
+                timeout=2,
+            )
+
+
 class ClockRequestHandler(SimpleHTTPRequestHandler):
     server_version = "FreeGoodLookingClock/1"
 
@@ -93,7 +137,18 @@ class ClockRequestHandler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self) -> None:  # noqa: N802 - stdlib handler API
-        if self.path.split("?", 1)[0] != "/save-ontop":
+        path = self.path.split("?", 1)[0]
+        if path == "/refresh-background":
+            success, message = update_daily_background(force=True)
+            body = json.dumps({"status": "ok" if success else "error", "message": message}).encode()
+            self.send_response(HTTPStatus.OK if success else HTTPStatus.BAD_GATEWAY)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        if path not in ("/save-ontop", "/set-opacity"):
             self.send_error(HTTPStatus.NOT_FOUND)
             return
 
@@ -102,15 +157,23 @@ class ClockRequestHandler(SimpleHTTPRequestHandler):
             if length <= 0 or length > 1024:
                 raise ValueError
             payload = json.loads(self.rfile.read(length))
-            if type(payload.get("enabled")) is not bool:
-                raise ValueError
-        except (ValueError, json.JSONDecodeError):
+            if path == "/save-ontop":
+                if type(payload.get("enabled")) is not bool:
+                    raise ValueError
+            else:
+                opacity = float(payload.get("opacity"))
+                if opacity not in (0.2, 1.0):
+                    raise ValueError
+        except (TypeError, ValueError, json.JSONDecodeError):
             self.send_error(HTTPStatus.BAD_REQUEST, "Invalid setting")
             return
 
-        enabled = payload["enabled"]
-        ONTOP_PATH.write_text("1" if enabled else "0", encoding="ascii")
-        hyprland_set_on_top(enabled)
+        if path == "/save-ontop":
+            enabled = payload["enabled"]
+            ONTOP_PATH.write_text("1" if enabled else "0", encoding="ascii")
+            hyprland_set_on_top(enabled)
+        else:
+            hyprland_set_opacity(opacity)
 
         body = b'{"status":"ok"}'
         self.send_response(HTTPStatus.OK)
@@ -130,6 +193,7 @@ def main() -> None:
     args = parser.parse_args()
 
     server = ThreadingHTTPServer(("127.0.0.1", args.port), ClockRequestHandler)
+    threading.Thread(target=update_daily_background, daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

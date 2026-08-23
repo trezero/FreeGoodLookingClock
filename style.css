@@ -209,6 +209,9 @@ body.show-controls .controls { opacity: 1; }
     gap: 2px;
     padding: 3px;
     border-radius: 7px;
+    width: calc(100% - 8px);
+    flex-wrap: wrap;
+    justify-content: center;
   }
 
   .ctl {

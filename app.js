@@ -10,16 +10,25 @@ const el = {
   controls: document.getElementById("controls"),
   btnFormat: document.getElementById("btn-format"),
   btnSeconds: document.getElementById("btn-seconds"),
+  btnDaily: document.getElementById("btn-daily"),
   btnBg: document.getElementById("btn-bg"),
   btnFullscreen: document.getElementById("btn-fullscreen"),
   btnOntop: document.getElementById("btn-ontop"),
+  btnFade: document.getElementById("btn-fade"),
   fileBg: document.getElementById("file-bg"),
   btnGear: document.getElementById("btn-gear"),
 };
 
 // ---- Settings (persisted) ----
 // bgIndex: 0 = daily photo, 1..N = gradient themes (THEMES[bgIndex-1])
-const DEFAULTS = { hour24: false, showSeconds: true, bgIndex: 0, customBg: null, alwaysOnTop: true };
+const DEFAULTS = {
+  hour24: false,
+  showSeconds: true,
+  bgIndex: 0,
+  customBg: null,
+  alwaysOnTop: true,
+  hoverFade: false,
+};
 const settings = loadSettings();
 
 function loadSettings() {
@@ -116,6 +125,8 @@ function syncButtons() {
   el.btnSeconds.classList.toggle("active", settings.showSeconds);
   document.body.classList.toggle("no-seconds", !settings.showSeconds);
   el.btnOntop.classList.toggle("active", settings.alwaysOnTop);
+  el.btnDaily.classList.toggle("active", !settings.customBg && settings.bgIndex === 0);
+  el.btnFade.classList.toggle("active", settings.hoverFade);
 }
 
 // ---- Events ----
@@ -129,11 +140,25 @@ el.btnSeconds.addEventListener("click", () => {
   saveSettings(); syncButtons();
 });
 
+el.btnDaily.addEventListener("click", () => {
+  settings.customBg = null;
+  settings.bgIndex = 0;
+  saveSettings(); syncButtons();
+  const previousLabel = el.btnDaily.textContent;
+  el.btnDaily.textContent = "...";
+  fetch('/refresh-background', { method: 'POST' })
+    .catch(() => {})
+    .finally(() => {
+      el.btnDaily.textContent = previousLabel;
+      applyBackground(String(Date.now()));
+    });
+});
+
 // Theme button cycles: Daily photo -> gradient 1..N -> Daily photo
 el.btnBg.addEventListener("click", () => {
   settings.customBg = null;
   settings.bgIndex = (settings.bgIndex + 1) % (THEMES.length + 1);
-  saveSettings(); applyBackground();
+  saveSettings(); syncButtons(); applyBackground();
 });
 
 el.fileBg.addEventListener("change", (e) => {
@@ -142,7 +167,7 @@ el.fileBg.addEventListener("change", (e) => {
   const reader = new FileReader();
   reader.onload = () => {
     settings.customBg = reader.result;  // data URL — persists & works offline
-    saveSettings(); applyBackground();
+    saveSettings(); syncButtons(); applyBackground();
   };
   reader.readAsDataURL(file);
 });
@@ -169,6 +194,31 @@ el.btnOntop.addEventListener("click", () => {
     settings.alwaysOnTop = !enabled;
     saveSettings(); syncButtons();
   });
+});
+
+function setNativeOpacity(opacity) {
+  fetch('/set-opacity', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ opacity })
+  }).catch(() => {});
+}
+
+function syncHoverOpacity() {
+  const hovered = document.documentElement.matches(':hover');
+  setNativeOpacity(settings.hoverFade && !hovered ? 0.2 : 1.0);
+}
+
+el.btnFade.addEventListener("click", () => {
+  settings.hoverFade = !settings.hoverFade;
+  saveSettings(); syncButtons(); syncHoverOpacity();
+});
+
+document.addEventListener("mouseenter", () => {
+  if (settings.hoverFade) setNativeOpacity(1.0);
+});
+document.addEventListener("mouseleave", () => {
+  if (settings.hoverFade) setNativeOpacity(0.2);
 });
 
 // When the window regains focus, pick up a freshly-downloaded daily photo.
@@ -207,6 +257,7 @@ if ("serviceWorker" in navigator) {
 applyBackground();
 syncButtons();
 startClock();
+syncHoverOpacity();
 // The native file is authoritative because it controls the actual window and
 // can persist even if browser storage is cleared.
 fetch(`ontop.cfg?d=${Date.now()}`, { cache: "no-store" })

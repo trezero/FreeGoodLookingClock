@@ -68,6 +68,8 @@ floats it, and pins it above other applications.
 
 `install-linux.sh` adds **Clock** to the application launcher. It requires Chromium,
 Python 3, `curl`, `jq`, and Hyprland; these are included in a standard Omarchy install.
+On Linux, the current Bing daily image downloads automatically at launch; click
+**Daily** in the gear menu to select it and fetch a fresh copy immediately.
 
 <details>
 <summary>Prefer not to install? Just run it.</summary>
@@ -103,6 +105,11 @@ The clock stays above other windows by default. Open the gear menu and click **T
 turn that behavior on or off immediately. The preference is stored locally in `ontop.cfg`
 and survives restarts.
 
+### Hover transparency (Omarchy)
+Click **Fade** in the gear menu to make the clock 80% transparent while idle. It becomes
+fully opaque while the pointer is over it, then fades again when the pointer leaves.
+The preference is saved in the browser profile.
+
 ## 🧠 How it works
 
 No framework, no build step. The clock is a plain web page; a few small scripts make it
@@ -116,6 +123,7 @@ feel like a native app:
 | **`set-ontop.ps1`** | Applies `ontop.cfg` to the native Edge app window while the clock is running |
 | **`clock.sh`** | Launches Chromium and applies scale-aware bottom-center placement through Hyprland |
 | **`clock-server.py`** | Serves the Linux app and applies changes from the native always-on-top toggle |
+| **`update_background.py`** | Downloads the current Bing daily image on Linux with no extra packages |
 | **`install-linux.sh`** | Adds the clock to the Linux application launcher |
 | **`sw.js`** | Service worker for offline use |
 | **`update-background.ps1`** | Downloads & scores the daily photo |
@@ -138,6 +146,7 @@ FreeGoodLookingClock/
 ├─ install-linux.sh               ← Omarchy application-launcher installer
 ├─ clock.sh                       ← Omarchy launcher and Hyprland placement
 ├─ clock-server.py                ← Linux server and always-on-top bridge
+├─ update_background.py           ← Linux daily-background downloader
 ├─ index.html · style.css · app.js
 ├─ manifest.webmanifest · sw.js   ← PWA metadata + offline cache
 ├─ icons/                         ← app icons

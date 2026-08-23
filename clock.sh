@@ -64,31 +64,43 @@ fi
 data_dir=${XDG_DATA_HOME:-"$HOME/.local/share"}/freegoodlookingclock/chromium
 mkdir -p "$data_dir"
 
-"$browser" \
-  --app="$clock_url" \
-  --user-data-dir="$data_dir" \
-  --no-first-run \
-  --no-default-browser-check \
-  --disable-session-crashed-bubble \
-  >/dev/null 2>&1 &
-browser_pid=$!
-
-if [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || ! command -v hyprctl >/dev/null 2>&1; then
-  wait "$browser_pid" || true
-  exit 0
-fi
-
 clock_address=
-for _ in $(seq 1 50); do
+browser_pid=
+if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && command -v hyprctl >/dev/null 2>&1; then
   clock_address=$(hyprctl clients -j | jq -r \
     --arg title "$clock_title" --arg class_prefix "$clock_class_prefix" \
     '.[] | select(.title == $title and (.class | startswith($class_prefix))) | .address' \
     | head -n 1)
-  [[ -n "$clock_address" ]] && break
-  sleep 0.1
-done
+fi
+
 if [[ -z "$clock_address" ]]; then
-  wait "$browser_pid" || true
+  "$browser" \
+    --app="$clock_url" \
+    --user-data-dir="$data_dir" \
+    --no-first-run \
+    --no-default-browser-check \
+    --disable-session-crashed-bubble \
+    >/dev/null 2>&1 &
+  browser_pid=$!
+fi
+
+if [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || ! command -v hyprctl >/dev/null 2>&1; then
+  [[ -z "$browser_pid" ]] || wait "$browser_pid" || true
+  exit 0
+fi
+
+if [[ -z "$clock_address" ]]; then
+  for _ in $(seq 1 50); do
+    clock_address=$(hyprctl clients -j | jq -r \
+      --arg title "$clock_title" --arg class_prefix "$clock_class_prefix" \
+      '.[] | select(.title == $title and (.class | startswith($class_prefix))) | .address' \
+      | head -n 1)
+    [[ -n "$clock_address" ]] && break
+    sleep 0.1
+  done
+fi
+if [[ -z "$clock_address" ]]; then
+  [[ -z "$browser_pid" ]] || wait "$browser_pid" || true
   exit 0
 fi
 
@@ -116,4 +128,11 @@ if [[ $(tr -d '[:space:]' <"$clock_root/ontop.cfg") != 0 ]]; then
   hyprctl dispatch "hl.dsp.window.alter_zorder({ mode = 'top', window = '$selector' })" >/dev/null
 fi
 
-wait "$browser_pid" || true
+if [[ -n "$browser_pid" ]]; then
+  wait "$browser_pid" || true
+elif [[ -n "$server_pid" ]]; then
+  while hyprctl clients -j | jq -e --arg address "$clock_address" \
+    '.[] | select(.address == $address)' >/dev/null; do
+    sleep 1
+  done
+fi
