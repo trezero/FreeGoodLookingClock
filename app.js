@@ -200,7 +200,7 @@ function setNativeOpacity(opacity) {
   fetch('/set-opacity', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ opacity })
+    body: JSON.stringify({ opacity, hoverAware: settings.hoverFade })
   }).catch(() => {});
 }
 
