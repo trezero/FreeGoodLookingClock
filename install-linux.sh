@@ -20,7 +20,8 @@ escaped_root=${clock_root// /\\ }
   printf '%s\n' 'StartupNotify=false'
 } >"$desktop_file"
 
-chmod +x "$clock_root/clock.sh" "$clock_root/clock-server.py" "$desktop_file"
+chmod +x "$clock_root/clock.sh" "$clock_root/clock-server.py" \
+  "$clock_root/update_background.py" "$desktop_file"
 command -v update-desktop-database >/dev/null 2>&1 \
   && update-desktop-database "$applications_dir" >/dev/null 2>&1 || true
 

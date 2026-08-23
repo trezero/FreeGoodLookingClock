@@ -12,6 +12,7 @@ __pycache__/
 images/today.jpg
 images/today.txt
 images/.lastupdate
+images/.lastupdate
 
 # Editor / agent tooling
 .claude/
