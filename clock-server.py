@@ -126,7 +126,15 @@ def hyprland_set_opacity(opacity: float, hover_aware: bool = False) -> None:
                 x <= cursor_x < x + width and y <= cursor_y < y + height
             ) else 0.2
         selector = f"address:{address}"
-        for prop, value in (("opacity_override", "true"), ("opacity", str(target_opacity))):
+        opacity_properties = (
+            ("opacity_override", "true"),
+            ("opacity_inactive_override", "true"),
+            ("opacity_fullscreen_override", "true"),
+            ("opacity", str(target_opacity)),
+            ("opacity_inactive", str(target_opacity)),
+            ("opacity_fullscreen", str(target_opacity)),
+        )
+        for prop, value in opacity_properties:
             subprocess.run(
                 [
                     "hyprctl",
