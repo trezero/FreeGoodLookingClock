@@ -4,6 +4,7 @@ set -euo pipefail
 clock_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 clock_url=http://127.0.0.1:8080/index.html
 clock_title=FreeGoodLookingClock
+clock_class_prefix=chrome-127.0.0.1__index.html-
 clock_width=240
 clock_height=105
 clock_margin=4
@@ -25,12 +26,21 @@ browser=$(find_browser) || {
   exit 1
 }
 
+server_pid=
+cleanup() {
+  if [[ -n ${server_pid:-} ]]; then
+    kill "$server_pid" 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT INT TERM
+
 if ! curl --silent --fail --max-time 1 http://127.0.0.1:8080/health \
   | grep --quiet 'FreeGoodLookingClock'; then
   state_dir=${XDG_STATE_HOME:-"$HOME/.local/state"}/freegoodlookingclock
   mkdir -p "$state_dir"
   nohup python3 "$clock_root/clock-server.py" \
     >"$state_dir/server.log" 2>&1 </dev/null &
+  server_pid=$!
   for _ in $(seq 1 30); do
     if curl --silent --fail --max-time 1 http://127.0.0.1:8080/health \
       | grep --quiet 'FreeGoodLookingClock'; then
@@ -61,19 +71,26 @@ mkdir -p "$data_dir"
   --no-default-browser-check \
   --disable-session-crashed-bubble \
   >/dev/null 2>&1 &
+browser_pid=$!
 
 if [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || ! command -v hyprctl >/dev/null 2>&1; then
+  wait "$browser_pid" || true
   exit 0
 fi
 
 clock_address=
 for _ in $(seq 1 50); do
   clock_address=$(hyprctl clients -j | jq -r \
-    --arg title "$clock_title" '.[] | select(.title == $title) | .address' | head -n 1)
+    --arg title "$clock_title" --arg class_prefix "$clock_class_prefix" \
+    '.[] | select(.title == $title and (.class | startswith($class_prefix))) | .address' \
+    | head -n 1)
   [[ -n "$clock_address" ]] && break
   sleep 0.1
 done
-[[ -n "$clock_address" ]] || exit 0
+if [[ -z "$clock_address" ]]; then
+  wait "$browser_pid" || true
+  exit 0
+fi
 
 client=$(hyprctl clients -j | jq -c --arg address "$clock_address" \
   '.[] | select(.address == $address)')
@@ -98,3 +115,5 @@ if [[ $(tr -d '[:space:]' <"$clock_root/ontop.cfg") != 0 ]]; then
   hyprctl dispatch "hl.dsp.window.pin({ action = 'on', window = '$selector' })" >/dev/null
   hyprctl dispatch "hl.dsp.window.alter_zorder({ mode = 'top', window = '$selector' })" >/dev/null
 fi
+
+wait "$browser_pid" || true

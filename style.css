@@ -191,10 +191,10 @@ body.show-controls .controls { opacity: 1; }
   }
 
   .time-row { gap: 5px; }
-  .time { font-size: 3.1rem; }
+  .time { font-size: min(2.65rem, 18vw, 42vh); }
   .side { gap: 0; }
-  .ampm, .seconds { font-size: 0.65rem; }
-  .date { margin-top: 3px; font-size: 0.68rem; }
+  .ampm, .seconds { font-size: min(0.58rem, 8.5vh); }
+  .date { margin-top: 3px; font-size: min(0.62rem, 9vh); }
 
   .gear-btn {
     top: 4px;
