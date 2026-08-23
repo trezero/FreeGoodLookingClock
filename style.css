@@ -180,3 +180,40 @@ body.show-controls .controls { opacity: 1; }
 @media (max-width: 520px) {
   .ctl { padding: 8px 11px; font-size: 0.85rem; }
 }
+
+/* Compact native-overlay layout (the Omarchy launcher uses 240x105). */
+@media (max-width: 300px), (max-height: 140px) {
+  .clock {
+    padding: 8px 14px;
+    border-radius: 12px;
+    backdrop-filter: blur(10px) saturate(125%);
+    -webkit-backdrop-filter: blur(10px) saturate(125%);
+  }
+
+  .time-row { gap: 5px; }
+  .time { font-size: 3.1rem; }
+  .side { gap: 0; }
+  .ampm, .seconds { font-size: 0.65rem; }
+  .date { margin-top: 3px; font-size: 0.68rem; }
+
+  .gear-btn {
+    top: 4px;
+    right: 4px;
+    width: 24px;
+    height: 24px;
+    font-size: 0.72rem;
+  }
+
+  .controls {
+    bottom: 2px;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 7px;
+  }
+
+  .ctl {
+    padding: 3px 4px;
+    border-radius: 5px;
+    font-size: 0.52rem;
+  }
+}
