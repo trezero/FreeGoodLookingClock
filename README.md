@@ -4,10 +4,10 @@
 
 # Clock
 
-**A clean, modern desktop clock for Windows — with a fresh, bright wallpaper every day.**
+**A clean, modern desktop clock for Windows and Omarchy — with a fresh, bright wallpaper every day.**
 Lightweight, ad-free, fully local, and dependency-free.
 
-![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?logo=windows&logoColor=white)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Omarchy-0078D6)
 ![Built with](https://img.shields.io/badge/built%20with-HTML%20%C2%B7%20CSS%20%C2%B7%20JS-e34f26)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-2ea44f)
 ![No ads](https://img.shields.io/badge/ads%20%C2%B7%20tracking-none-2ea44f)
@@ -27,8 +27,8 @@ photo each day — readable on any background thanks to a frosted glass card beh
 numbers. No ads, no accounts, no telemetry, no install bloat.
 
 > Inspired by the look of apps like *Alarm Clock HD*, rebuilt from scratch as something
-> small you fully own — just HTML, CSS, and JavaScript, with a couple of tiny Windows
-> scripts to launch and update it.
+> small you fully own — just HTML, CSS, and JavaScript, with small native launchers for
+> Windows and Linux.
 
 ## ✨ Features
 
@@ -36,12 +36,13 @@ numbers. No ads, no accounts, no telemetry, no install bloat.
 - 🪟 **Frosted glass card** keeps the numbers crisp white over *any* background
 - 🌄 **A new background every day** — auto-downloaded from Bing's photo-of-the-day and
   auto-picked for brightness & vividness
-- 📌 **Always opens in the same place & size** — pinned via its own Edge profile
+- 📌 **Always opens in the same place & size** — fixed placement on Windows and bottom-center on Omarchy
+- ⬆️ **Optional always-on-top mode** — enabled by default and switchable while the clock is running
 - 🎨 **Themes** — cycle the daily photo and five built-in gradients, or drop in your own photo
 - ⏱️ **12/24-hour** and **show/hide seconds** toggles
 - 🖥️ **Chromeless window** — no tabs, no address bar; double-click or press <kbd>F</kbd> for fullscreen
 - 🔌 **Works offline** and keeps the last photo when there's no internet
-- 🪶 **Zero dependencies** — needs only Microsoft Edge, which ships with Windows
+- 🪶 **No build dependencies** — uses Edge on Windows or the standard Chromium/Python tools on Omarchy
 - 🚫 **Private** — everything runs locally; no ads, accounts, or tracking
 
 ## 🚀 Quick start
@@ -53,6 +54,20 @@ numbers. No ads, no accounts, no telemetry, no install bloat.
 3. Answer three quick questions — where it should sit, launch-at-login, and daily photos.
 
 You'll get a **Clock** shortcut on your Desktop. Open it and you're done. 🎉
+
+### Omarchy / Hyprland
+
+The Linux launcher uses Chromium's app mode and Hyprland's native window controls. It
+accounts for display scaling, places the 480×210 clock 60 pixels above the bottom center,
+floats it, and pins it above other applications.
+
+```bash
+./install-linux.sh
+./clock.sh
+```
+
+`install-linux.sh` adds **Clock** to the application launcher. It requires Chromium,
+Python 3, `curl`, `jq`, and Hyprland; these are included in a standard Omarchy install.
 
 <details>
 <summary>Prefer not to install? Just run it.</summary>
@@ -66,7 +81,8 @@ the chromeless, fixed-position window.)
 
 ### Move or resize the window
 Edit **`window.cfg`** — four lines: `X`, `Y`, `Width`, `Height` (screen pixels) — then
-relaunch. Or just re-run `install.bat` and pick a placement preset.
+relaunch. Or just re-run `install.bat` and pick a placement preset. On Omarchy, edit the
+`clock_width`, `clock_height`, and `clock_margin` values near the top of `clock.sh`.
 
 ### Daily backgrounds
 A fresh photo lands in `images/today.jpg` automatically:
@@ -78,8 +94,14 @@ A fresh photo lands in `images/today.jpg` automatically:
 - **Don't want photos?** Click **Theme** to switch to a gradient — it sticks.
 
 ### Themes & your own photo
-Use the on-screen controls (move the mouse to reveal them): **Theme** cycles daily-photo →
-gradients, **Photo** loads your own image, plus **12h/24h**, **Sec**, and **Full**.
+Click the gear in the top-right corner to reveal the controls. **Theme** cycles daily-photo →
+gradients, **Photo** loads your own image, and **12h/24h**, **Sec**, **Full**, and **Top**
+control the clock format, seconds, fullscreen mode, and always-on-top mode.
+
+### Always on top
+The clock stays above other windows by default. Open the gear menu and click **Top** to
+turn that behavior on or off immediately. The preference is stored locally in `ontop.cfg`
+and survives restarts.
 
 ## 🧠 How it works
 
@@ -89,8 +111,12 @@ feel like a native app:
 | Piece | Role |
 |------|------|
 | **Web app** (`index.html` · `style.css` · `app.js`) | The clock UI and logic |
-| **`server.ps1`** | A ~60-line dependency-free static server on `127.0.0.1:8080` (no Python/Node) |
-| **`clock.vbs`** | Launches Edge in *app mode* in a dedicated profile, so window position & size are pinned every time — and runs with no visible console |
+| **`server.ps1`** | A dependency-free local server on `127.0.0.1:8080` that serves the app and saves native window preferences (no Python/Node) |
+| **`clock.vbs`** | Launches Edge in *app mode* in a dedicated profile, pins window position & size, and starts the native always-on-top helper with no visible console |
+| **`set-ontop.ps1`** | Applies `ontop.cfg` to the native Edge app window while the clock is running |
+| **`clock.sh`** | Launches Chromium and applies scale-aware bottom-center placement through Hyprland |
+| **`clock-server.py`** | Serves the Linux app and applies changes from the native always-on-top toggle |
+| **`install-linux.sh`** | Adds the clock to the Linux application launcher |
 | **`sw.js`** | Service worker for offline use |
 | **`update-background.ps1`** | Downloads & scores the daily photo |
 
@@ -105,8 +131,13 @@ FreeGoodLookingClock/
 ├─ uninstall.bat / uninstall.ps1  ← clean removal
 ├─ clock.vbs                      ← everyday launcher (chromeless, fixed position)
 ├─ window.cfg                     ← window X / Y / W / H
+├─ ontop.cfg                      ← local always-on-top preference (created at runtime)
 ├─ server.ps1                     ← tiny local server (no dependencies)
+├─ set-ontop.ps1                  ← native always-on-top helper
 ├─ update-background.ps1          ← daily photo downloader + scorer
+├─ install-linux.sh               ← Omarchy application-launcher installer
+├─ clock.sh                       ← Omarchy launcher and Hyprland placement
+├─ clock-server.py                ← Linux server and always-on-top bridge
 ├─ index.html · style.css · app.js
 ├─ manifest.webmanifest · sw.js   ← PWA metadata + offline cache
 ├─ icons/                         ← app icons
@@ -122,8 +153,8 @@ to keep your settings.
 
 ## 🛠️ Built with
 
-Plain **HTML · CSS · JavaScript**, a **PowerShell** micro-server, and a **VBScript**
-launcher. No frameworks, no bundler, no `node_modules`.
+Plain **HTML · CSS · JavaScript**, with tiny native launchers for Windows and Linux. No
+frameworks, no bundler, no `node_modules`.
 
 ## 📄 License
 

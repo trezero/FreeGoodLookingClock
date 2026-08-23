@@ -4,7 +4,7 @@
 ' it locates its own folder and Edge, so the app can live anywhere.
 Option Explicit
 
-Dim sh, fso, proj, edge, udd, cfg, posX, posY, sizeW, sizeH, args
+Dim sh, fso, proj, edge, udd, cfg, posX, posY, sizeW, sizeH, args, ontopCfg, f, n, line
 Set sh  = CreateObject("WScript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")
 
@@ -30,7 +30,6 @@ udd = sh.ExpandEnvironmentStrings("%LocalAppData%") & "\FreeGoodLookingClock-Edg
 posX = 100 : posY = 100 : sizeW = 480 : sizeH = 210
 cfg = proj & "\window.cfg"
 If fso.FileExists(cfg) Then
-  Dim f, n, line
   Set f = fso.OpenTextFile(cfg, 1)
   n = 0
   Do While Not f.AtEndOfStream
@@ -45,6 +44,15 @@ If fso.FileExists(cfg) Then
       n = n + 1
     End If
   Loop
+  f.Close
+End If
+
+' --- Always on top defaults to enabled. The helper watches this file so a
+'     Settings change takes effect immediately. ---
+ontopCfg = proj & "\ontop.cfg"
+If Not fso.FileExists(ontopCfg) Then
+  Set f = fso.CreateTextFile(ontopCfg, True, False)
+  f.Write "1"
   f.Close
 End If
 
@@ -64,3 +72,6 @@ args = """" & edge & """" & _
   " --window-size=" & sizeW & "," & sizeH & _
   " --no-first-run --no-default-browser-check"
 sh.Run args, 1, False
+
+' Keep the native window state synchronized with the Settings toggle.
+sh.Run "powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File """ & proj & "\set-ontop.ps1"" -ConfigPath """ & ontopCfg & """ -UserDataDir """ & udd & """", 0, False
