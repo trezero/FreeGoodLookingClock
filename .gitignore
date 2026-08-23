@@ -4,6 +4,10 @@ window.cfg
 # Per-machine always-on-top preference (created on first launch)
 ontop.cfg
 
+# Linux/Python runtime files
+__pycache__/
+*.pyc
+
 # Daily-generated background (re-fetched on install / first run)
 images/today.jpg
 images/today.txt

@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Small cross-platform HTTP server for the clock's Linux launcher."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+from http import HTTPStatus
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parent
+ONTOP_PATH = ROOT / "ontop.cfg"
+CLOCK_TITLE = "FreeGoodLookingClock"
+
+
+def hyprland_set_on_top(enabled: bool) -> None:
+    """Apply the requested pin state to every running clock window."""
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        return
+
+    try:
+        result = subprocess.run(
+            ["hyprctl", "clients", "-j"],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=2,
+        )
+        clients = json.loads(result.stdout)
+    except (FileNotFoundError, subprocess.SubprocessError, json.JSONDecodeError):
+        return
+
+    action = "on" if enabled else "off"
+    for client in clients:
+        if client.get("title") != CLOCK_TITLE or bool(client.get("pinned")) == enabled:
+            continue
+        address = client.get("address")
+        if not address:
+            continue
+        selector = f"address:{address}"
+        subprocess.run(
+            [
+                "hyprctl",
+                "dispatch",
+                f"hl.dsp.window.pin({{ action = '{action}', window = '{selector}' }})",
+            ],
+            check=False,
+            capture_output=True,
+            timeout=2,
+        )
+        if enabled:
+            subprocess.run(
+                [
+                    "hyprctl",
+                    "dispatch",
+                    "hl.dsp.window.alter_zorder({ "
+                    f"mode = 'top', window = '{selector}' }})",
+                ],
+                check=False,
+                capture_output=True,
+                timeout=2,
+            )
+
+
+class ClockRequestHandler(SimpleHTTPRequestHandler):
+    server_version = "FreeGoodLookingClock/1"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(ROOT), **kwargs)
+
+    def end_headers(self) -> None:
+        self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
+    def do_GET(self) -> None:  # noqa: N802 - stdlib handler API
+        if self.path.split("?", 1)[0] == "/health":
+            body = b'{"app":"FreeGoodLookingClock"}'
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        super().do_GET()
+
+    def do_POST(self) -> None:  # noqa: N802 - stdlib handler API
+        if self.path.split("?", 1)[0] != "/save-ontop":
+            self.send_error(HTTPStatus.NOT_FOUND)
+            return
+
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > 1024:
+                raise ValueError
+            payload = json.loads(self.rfile.read(length))
+            if type(payload.get("enabled")) is not bool:
+                raise ValueError
+        except (ValueError, json.JSONDecodeError):
+            self.send_error(HTTPStatus.BAD_REQUEST, "Invalid setting")
+            return
+
+        enabled = payload["enabled"]
+        ONTOP_PATH.write_text("1" if enabled else "0", encoding="ascii")
+        hyprland_set_on_top(enabled)
+
+        body = b'{"status":"ok"}'
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format: str, *args) -> None:
+        if os.environ.get("CLOCK_SERVER_VERBOSE"):
+            super().log_message(format, *args)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Serve FreeGoodLookingClock locally")
+    parser.add_argument("--port", type=int, default=8080)
+    args = parser.parse_args()
+
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), ClockRequestHandler)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()
