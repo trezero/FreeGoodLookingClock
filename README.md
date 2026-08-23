@@ -58,7 +58,7 @@ You'll get a **Clock** shortcut on your Desktop. Open it and you're done. 🎉
 ### Omarchy / Hyprland
 
 The Linux launcher uses Chromium's app mode and Hyprland's native window controls. It
-accounts for display scaling, places the 480×210 clock 60 pixels above the bottom center,
+accounts for display scaling, places the compact 240×105 clock at the bottom center,
 floats it, and pins it above other applications.
 
 ```bash

@@ -4,9 +4,9 @@ set -euo pipefail
 clock_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 clock_url=http://127.0.0.1:8080/index.html
 clock_title=FreeGoodLookingClock
-clock_width=480
-clock_height=210
-clock_margin=60
+clock_width=240
+clock_height=105
+clock_margin=4
 
 find_browser() {
   local candidate
